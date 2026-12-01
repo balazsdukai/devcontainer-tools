@@ -7,6 +7,8 @@ for command in bat chezmoi claude codex direnv dysk eza fd fzf gh git gitui hx j
 done
 
 ssh -V
+test "$(tput -T xterm-ghostty colors)" = 256
+test "$(tput -T xterm-256color colors)" = 256
 hx --health >/dev/null
 codex login status --help >/dev/null
 claude auth status --help >/dev/null

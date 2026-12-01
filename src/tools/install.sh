@@ -49,6 +49,7 @@ apt-get install -y --no-install-recommends \
     gnupg \
     jq \
     less \
+    ncurses-bin \
     openssh-client \
     procps \
     ripgrep \
@@ -57,6 +58,12 @@ apt-get install -y --no-install-recommends \
     ugrep \
     xz-utils
 rm -rf /var/lib/apt/lists/*
+
+if ! infocmp -A /usr/share/terminfo xterm-ghostty >/dev/null 2>&1; then
+    terminfo_source="$(dirname "${BASH_SOURCE[0]}")/terminfo"
+    tic -x -o /usr/share/terminfo "$terminfo_source/ghostty.terminfo"
+    install -Dm0644 "$terminfo_source/LICENSE" /usr/local/share/doc/devcontainer-tools/ghostty-terminfo.LICENSE
+fi
 
 install_nodejs() {
     local node_major="26"

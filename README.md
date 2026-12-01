@@ -31,6 +31,7 @@ above project-specific devcontainers without becoming part of them.
 - tealdeer (`tldr`)
 - `zoxide`
 - small shell conveniences such as `less`, `procps`, and `bash-completion`
+- the `xterm-ghostty` terminfo entry for Ghostty sessions
 
 It uses Node.js 26 LTS for Codex and Claude Code. Vibe uses a managed Python
 3.14 environment under `/opt/mistral-vibe`. Project runtimes and dependencies
@@ -157,6 +158,9 @@ GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new" git ls-remote git@gith
 ```
 
 ## Interactive shell setup
+
+The Ghostty entry is installed system-wide in the container. Terminal programs
+use the entry named by `TERM`, so Ghostty and Ptyxis can use the same image.
 
 For interactive Bash, add your preferred hooks to `~/.bashrc`.
 
