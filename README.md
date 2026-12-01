@@ -195,30 +195,57 @@ check the default configuration and `installClaude: false`.
 
 The monthly `Update stable tool versions` workflow checks the stable GitHub,
 npm, and PyPI releases recorded in `src/tools/tool-versions.json`. When versions
-change, it opens or updates a pull request and bumps the Feature patch version. The
-merge publishes the new Feature version to GHCR and creates a matching GitHub
-Release. Distro-provided tools continue to follow the stable repositories of
-the Debian or Ubuntu base image.
+change, it opens or updates a pull request and bumps the Feature patch version.
+Publishing to GHCR waits for all checks to pass on the same `main` commit. A
+version bump also creates a matching GitHub Release. To publish manually, run
+**Test Features** on `main`. Distro-provided tools follow the stable repositories
+of the Debian or Ubuntu base image.
 
-### CI follow-ups
+### Workspace and cache integration tests
 
-- [ ] Run Docker and rootless Podman on Ubuntu and on a booted Fedora VM. In
-  both Fedora jobs, require SELinux to be enforcing and verify that the
-  container process is confined by SELinux.
-- [ ] Launch the Rust, C++, Python, and JavaScript wrappers through the Dev
-  Container CLI with the `tools` Feature from the checkout. Exercise the
-  wrappers' host initialization, engine-specific SELinux bind options, and
-  non-root user mapping with a host UID/GID different from the image default.
-  Verify workspace edits in both directions, host ownership of files created
-  in the container, state-directory writes, and access to a disposable SSH
-  agent.
-- [ ] Build each fixture with empty host caches. Remove the container, rebuild
-  the image, and check that the replacement has a new container ID and uses the
-  same host cache directories. Check Cargo artifact reuse and an offline build,
-  `ccache` hits after deleting C++ object files, a fresh Python environment
-  installed from cached wheels, and `npm ci --offline` with a fresh dependency
-  tree. Check reuse of the JavaScript build cache if the fixture uses one.
-- [ ] Smoke-test **Mount Sources** in PyCharm, RustRover, and CLion. Edit a host
-  workspace file from the IDE, rebuild, and build again with warm caches. Record
-  the IDE version and engine for each result.
-- [ ] Require passing CI checks for the commit being published to GHCR.
+GitHub Actions runs the Rust, C++, Python, and JavaScript wrapper projects with
+Docker and rootless Podman on Ubuntu and in Fedora VMs. The Fedora jobs require
+both an enforcing host and a confined container process. Each test checks the
+workspace and state binds as the wrapper's non-root user, then starts a new
+container from a rebuilt image and verifies reuse of the host caches. It checks
+Cargo artifacts and an offline build, C++ compiler cache hits, installation from
+cached Python wheels, and offline npm installation plus TypeScript incremental
+output. The projects create their caches in the host workspace.
+
+```sh
+./test/tools/test-wrapper-rebuilds.sh docker
+REQUIRE_SELINUX=1 ./test/tools/test-wrapper-rebuilds.sh podman rust
+./test/tools/run-fedora-vm.sh docker javascript
+```
+
+Omit the language to test all four. The Fedora VM script requires QEMU, xorriso,
+and OpenSSH. It uses hardware acceleration when available and stores the guest
+disk in `/var/tmp` by default for local runs.
+
+### Launching wrappers on Linux
+
+Use the wrapper as-is with Docker on systems without SELinux. To generate a
+configuration for rootless Podman or Docker with enforcing SELinux, run
+`python3 examples/wrappers/scripts/configure-linux.py <wrapper-config> --engine <podman|docker> --selinux`
+and save its output as your project `devcontainer.json`. Omit `--selinux` for
+Podman on systems without SELinux. When launching with the Dev Container CLI
+and Podman, use `--buildkit never` and point `--docker-path` at
+`examples/wrappers/scripts/podman-confined` with an absolute path. The CLI
+normally injects `label=disable`; this launcher preserves SELinux confinement
+and uses the generated UID/GID mapping.
+
+SELinux setup relabels the project directory, wrapper state directories, and
+the SSH agent socket. Use a project directory dedicated to the container.
+Fedora's policy can still deny the connection to the host SSH agent after the
+socket is mounted. The Fedora tests check and report that outcome while keeping
+SELinux active. Git-over-HTTPS can use the `GH_TOKEN` passed to the wrapper after
+running `gh auth setup-git` inside the container.
+
+### JetBrains smoke test
+
+For PyCharm, RustRover, and CLion, open the corresponding project with **Create
+Dev Container and Mount Sources**. Edit a source file from the IDE and confirm
+that the host sees the edit and owns the file. Build the project, rebuild the
+container from the IDE, then build again and verify the cache hit or offline
+install. Record the IDE version, engine, and result. JetBrains Podman support
+varies by IDE and version. CLion documents Docker for mounting sources.

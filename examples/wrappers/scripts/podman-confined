@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "${1:-}" != run ]]; then
+    exec podman "$@"
+fi
+
+# The Dev Container CLI injects label=disable for Podman on Linux. Keep
+# Podman's normal SELinux confinement and honor the mapping in the wrapper.
+args=(run)
+shift
+while (( $# )); do
+    if [[ "$1" == --security-opt && "${2:-}" == label=disable ]]; then
+        shift 2
+    elif [[ "$1" == --userns=keep-id ]]; then
+        shift
+    elif [[ "$1" == --entrypoint ]]; then
+        args+=("$@")
+        break
+    else
+        args+=("$1")
+        shift
+    fi
+done
+exec podman "${args[@]}"
