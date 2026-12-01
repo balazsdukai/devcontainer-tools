@@ -41,14 +41,24 @@ if HOME="$tmp_home" SSH_AUTH_SOCK="$ssh_socket" "${wrapper_root}/scripts/validat
 fi
 grep -F "${tmp_home}/.claude" "${tmp_home}/missing.log" >/dev/null
 
-for wrapper in rust python cpp; do
-    grep -F "\"${feature_ref}\"" "${wrapper_root}/${wrapper}/devcontainer.json" >/dev/null
-    grep -F '${localEnv:HOME}/.codex' "${wrapper_root}/${wrapper}/devcontainer.json" >/dev/null
-    grep -F 'source=${localEnv:HOME}/.claude,target=/home/vscode/.claude,type=bind' "${wrapper_root}/${wrapper}/devcontainer.json" >/dev/null
-    grep -F 'source=${localEnv:HOME}/.vibe,target=/home/vscode/.vibe,type=bind' "${wrapper_root}/${wrapper}/devcontainer.json" >/dev/null
-    grep -F '"CLAUDE_CONFIG_DIR": "/home/vscode/.claude"' "${wrapper_root}/${wrapper}/devcontainer.json" >/dev/null
-    grep -F 'source=${localEnv:SSH_AUTH_SOCK},target=/ssh-agent,type=bind' "${wrapper_root}/${wrapper}/devcontainer.json" >/dev/null
-    grep -F '"GH_TOKEN": "${localEnv:GH_TOKEN}"' "${wrapper_root}/${wrapper}/devcontainer.json" >/dev/null
+for wrapper in rust python cpp javascript; do
+    wrapper_user="vscode"
+    if [[ "$wrapper" == "javascript" ]]; then
+        wrapper_user="node"
+    fi
+    wrapper_home="/home/${wrapper_user}"
+    wrapper_config="${wrapper_root}/${wrapper}/devcontainer.json"
+
+    grep -F "\"${feature_ref}\"" "$wrapper_config" >/dev/null
+    grep -F "\"remoteUser\": \"${wrapper_user}\"" "$wrapper_config" >/dev/null
+    grep -F "\"containerUser\": \"${wrapper_user}\"" "$wrapper_config" >/dev/null
+    grep -F "\"CLAUDE_CONFIG_DIR\": \"${wrapper_home}/.claude\"" "$wrapper_config" >/dev/null
+    grep -F "\"TOOLS_CONTAINER_HOME\": \"${wrapper_home}\"" "$wrapper_config" >/dev/null
+    for state_dir in .codex .claude .vibe; do
+        grep -F "source=\${localEnv:HOME}/${state_dir},target=${wrapper_home}/${state_dir},type=bind" "$wrapper_config" >/dev/null
+    done
+    grep -F 'source=${localEnv:SSH_AUTH_SOCK},target=/ssh-agent,type=bind' "$wrapper_config" >/dev/null
+    grep -F '"GH_TOKEN": "${localEnv:GH_TOKEN}"' "$wrapper_config" >/dev/null
 done
 
 if grep -R -F '.codex' "${feature_root}" >/dev/null; then

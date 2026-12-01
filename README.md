@@ -66,8 +66,8 @@ Reference the published Feature from a devcontainer:
 ```
 
 The Feature supports Debian and Ubuntu family images only in v1. The same
-Feature is intended to work above Rust, Python, and C++ base images because it
-does not own language setup.
+Feature can be used with Rust, Python, C++, and JavaScript base images. The
+JavaScript wrapper uses Node.js 26 on Debian 13 (Trixie).
 
 ## Wrapper Contract
 
@@ -102,10 +102,10 @@ export GH_TOKEN="$(gh auth token --hostname github.com)"
 credentials. This avoids storing a GitHub token as plaintext in
 `~/.config/gh/hosts.yml`.
 
-The examples mount into `/home/vscode` explicitly because container environment
-variables are not reliably expanded in mount targets. `TOOLS_CONTAINER_HOME`
-is still set inside the container for scripts and tools that need the effective
-home path at runtime.
+The examples use explicit mount targets under `/home/vscode` or, for the
+JavaScript wrapper, `/home/node` because container environment variables are
+not reliably expanded in mount targets. `TOOLS_CONTAINER_HOME` is set inside
+the container for scripts and tools that need the effective home path at runtime.
 
 Each wrapper runs `validate-host-paths.sh` before startup and reports missing
 state directories or an invalid SSH agent socket. Create the state directories
@@ -176,10 +176,10 @@ Run `tldr --update` to populate tealdeer's cache.
 ## Layout
 
 ```text
-src/tools/                            # reusable Feature
-test/tools/                           # Feature checks
-examples/wrappers/{rust,python,cpp}/  # private wrapper examples
-examples/wrappers/scripts/            # wrapper validation helpers
+src/tools/                                       # reusable Feature
+test/tools/                                      # Feature checks
+examples/wrappers/{rust,python,cpp,javascript}/  # private wrapper examples
+examples/wrappers/scripts/                       # wrapper validation helpers
 ```
 
 ## Verification
@@ -199,3 +199,26 @@ change, it opens or updates a pull request and bumps the Feature patch version. 
 merge publishes the new Feature version to GHCR and creates a matching GitHub
 Release. Distro-provided tools continue to follow the stable repositories of
 the Debian or Ubuntu base image.
+
+### CI follow-ups
+
+- [ ] Run Docker and rootless Podman on Ubuntu and on a booted Fedora VM. In
+  both Fedora jobs, require SELinux to be enforcing and verify that the
+  container process is confined by SELinux.
+- [ ] Launch the Rust, C++, Python, and JavaScript wrappers through the Dev
+  Container CLI with the `tools` Feature from the checkout. Exercise the
+  wrappers' host initialization, engine-specific SELinux bind options, and
+  non-root user mapping with a host UID/GID different from the image default.
+  Verify workspace edits in both directions, host ownership of files created
+  in the container, state-directory writes, and access to a disposable SSH
+  agent.
+- [ ] Build each fixture with empty host caches. Remove the container, rebuild
+  the image, and check that the replacement has a new container ID and uses the
+  same host cache directories. Check Cargo artifact reuse and an offline build,
+  `ccache` hits after deleting C++ object files, a fresh Python environment
+  installed from cached wheels, and `npm ci --offline` with a fresh dependency
+  tree. Check reuse of the JavaScript build cache if the fixture uses one.
+- [ ] Smoke-test **Mount Sources** in PyCharm, RustRover, and CLion. Edit a host
+  workspace file from the IDE, rebuild, and build again with warm caches. Record
+  the IDE version and engine for each result.
+- [ ] Require passing CI checks for the commit being published to GHCR.
