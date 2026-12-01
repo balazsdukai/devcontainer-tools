@@ -1,6 +1,6 @@
 {
   "name": "tools-rust-wrapper",
-  "image": "mcr.microsoft.com/devcontainers/rust:1-bookworm",
+  "image": "mcr.microsoft.com/devcontainers/rust:1-trixie",
   "initializeCommand": ["${localWorkspaceFolder}/../scripts/validate-host-paths.sh"],
   "remoteUser": "vscode",
   "containerUser": "vscode",

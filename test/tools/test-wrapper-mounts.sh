@@ -32,7 +32,7 @@ printf '{}' > "${tmp_home}/.claude/.claude.json"
     --mount "type=bind,source=${tmp_home}/.claude,target=/home/tester/.claude${mount_relabel}" \
     --mount "type=bind,source=${tmp_home}/.vibe,target=/home/tester/.vibe${mount_relabel}" \
     --env CLAUDE_CONFIG_DIR=/home/tester/.claude \
-    debian:bookworm-slim \
+    debian:trixie-slim \
     bash -lc '
         test -d /home/tester/.codex
         test -d /home/tester/.claude

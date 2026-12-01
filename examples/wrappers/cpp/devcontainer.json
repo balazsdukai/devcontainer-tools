@@ -1,6 +1,6 @@
 {
   "name": "tools-cpp-wrapper",
-  "image": "mcr.microsoft.com/devcontainers/cpp:1-bookworm",
+  "image": "mcr.microsoft.com/devcontainers/cpp:3-trixie",
   "initializeCommand": ["${localWorkspaceFolder}/../scripts/validate-host-paths.sh"],
   "remoteUser": "vscode",
   "containerUser": "vscode",

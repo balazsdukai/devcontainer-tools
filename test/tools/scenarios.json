@@ -1,12 +1,12 @@
 {
   "debian-rust": {
-    "image": "mcr.microsoft.com/devcontainers/rust:1-bookworm",
+    "image": "mcr.microsoft.com/devcontainers/rust:1-trixie",
     "features": {
       "tools": {}
     }
   },
   "without-claude": {
-    "image": "mcr.microsoft.com/devcontainers/rust:1-bookworm",
+    "image": "mcr.microsoft.com/devcontainers/rust:1-trixie",
     "features": {
       "tools": {
         "installClaude": false

@@ -189,9 +189,9 @@ examples/wrappers/scripts/            # wrapper validation helpers
 ./test/tools/test-wrapper-mounts.sh
 ```
 
-When the Dev Container CLI is available, the tests under `test/tools/` are also
-shaped for Feature test runners and exercise the same Feature against generic
-Debian/Ubuntu bases plus the Rust scenario used for option coverage.
+The Dev Container CLI tests the Feature on Debian 13 (Trixie), Ubuntu 26.04 LTS,
+and the Ubuntu 26.04 Dev Container base image. The Rust scenarios use Trixie and
+check the default configuration and `installClaude: false`.
 
 The monthly `Update stable tool versions` workflow checks the stable GitHub,
 npm, and PyPI releases recorded in `src/tools/tool-versions.json`. When versions

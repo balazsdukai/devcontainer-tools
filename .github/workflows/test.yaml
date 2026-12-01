@@ -25,9 +25,9 @@ jobs:
       fail-fast: false
       matrix:
         base-image:
-          - debian:bookworm
-          - ubuntu:24.04
-          - mcr.microsoft.com/devcontainers/base:ubuntu
+          - debian:trixie
+          - ubuntu:26.04
+          - mcr.microsoft.com/devcontainers/base:ubuntu26.04
     steps:
       - uses: actions/checkout@v6
       - name: Install Dev Container CLI
