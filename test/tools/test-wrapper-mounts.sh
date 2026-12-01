@@ -22,24 +22,30 @@ fi
 
 mkdir -p \
     "${tmp_home}/.codex" \
-    "${tmp_home}/.claude"
-printf '{}' > "${tmp_home}/.claude.json"
+    "${tmp_home}/.claude" \
+    "${tmp_home}/.vibe"
+printf '{}' > "${tmp_home}/.claude/.claude.json"
 
 "$container_cli" run --rm \
     "${container_args[@]}" \
     --mount "type=bind,source=${tmp_home}/.codex,target=/home/tester/.codex${mount_relabel}" \
     --mount "type=bind,source=${tmp_home}/.claude,target=/home/tester/.claude${mount_relabel}" \
-    --mount "type=bind,source=${tmp_home}/.claude.json,target=/home/tester/.claude.json${mount_relabel}" \
+    --mount "type=bind,source=${tmp_home}/.vibe,target=/home/tester/.vibe${mount_relabel}" \
+    --env CLAUDE_CONFIG_DIR=/home/tester/.claude \
     debian:bookworm-slim \
     bash -lc '
         test -d /home/tester/.codex
         test -d /home/tester/.claude
-        test -f /home/tester/.claude.json
+        test -d /home/tester/.vibe
+        test -f "$CLAUDE_CONFIG_DIR/.claude.json"
         printf codex > /home/tester/.codex/state
         printf claude > /home/tester/.claude/state
-        printf "{\"ok\":true}" > /home/tester/.claude.json
+        printf vibe > /home/tester/.vibe/state
+        printf "{\"ok\":true}" > "$CLAUDE_CONFIG_DIR/.claude.json.tmp"
+        mv "$CLAUDE_CONFIG_DIR/.claude.json.tmp" "$CLAUDE_CONFIG_DIR/.claude.json"
     '
 
 test "$(cat "${tmp_home}/.codex/state")" = "codex"
 test "$(cat "${tmp_home}/.claude/state")" = "claude"
-test "$(cat "${tmp_home}/.claude.json")" = '{"ok":true}'
+test "$(cat "${tmp_home}/.vibe/state")" = "vibe"
+test "$(cat "${tmp_home}/.claude/.claude.json")" = '{"ok":true}'

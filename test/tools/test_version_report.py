@@ -23,6 +23,7 @@ class VersionReportTests(unittest.TestCase):
         current = {
             "github": {"mikefarah/yq": "v4.54.1"},
             "npm": {"@openai/codex": "0.162.1"},
+            "pypi": {"mistral-vibe": "3.1.5"},
         }
 
         rows = version_report.changes(previous, current)
@@ -32,6 +33,7 @@ class VersionReportTests(unittest.TestCase):
             [
                 ("yq", "not pinned", "v4.54.1"),
                 ("Codex CLI", "not pinned", "0.162.1"),
+                ("Mistral Vibe", "not pinned", "3.1.5"),
             ],
         )
         self.assertIn("| yq | `not pinned` | `v4.54.1` |", version_report.render_table(rows))

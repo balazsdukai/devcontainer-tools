@@ -13,16 +13,27 @@ ROOT = Path(__file__).resolve().parent
 MANIFEST_PATH = "src/tools/tool-versions.json"
 TOOL_NAMES = {
     "github": {
+        "cli/cli": "GitHub CLI",
         "mikefarah/yq": "yq",
         "gitui-org/gitui": "GitUI",
         "sxyazi/yazi": "Yazi",
         "helix-editor/helix": "Helix",
         "casey/just": "just",
+        "twpayne/chezmoi": "chezmoi",
+        "direnv/direnv": "direnv",
+        "Canop/dysk": "dysk",
+        "eza-community/eza": "eza",
+        "jdx/mise": "mise",
+        "starship/starship": "Starship",
+        "tealdeer-rs/tealdeer": "tealdeer",
+        "ajeetdsouza/zoxide": "zoxide",
+        "astral-sh/uv": "uv (Vibe installer)",
     },
     "npm": {
         "@openai/codex": "Codex CLI",
         "@anthropic-ai/claude-code": "Claude Code",
     },
+    "pypi": {"mistral-vibe": "Mistral Vibe"},
 }
 
 
@@ -43,12 +54,12 @@ def load_current_manifest() -> dict:
 
 def changes(previous: dict, current: dict) -> list[tuple[str, str, str]]:
     result = []
-    for source in ("github", "npm"):
-        for key, new_version in current[source].items():
-            old_version = previous[source].get(key)
+    for source, names in TOOL_NAMES.items():
+        for key, new_version in current.get(source, {}).items():
+            old_version = previous.get(source, {}).get(key)
             if new_version == old_version:
                 continue
-            label = TOOL_NAMES[source].get(key, key)
+            label = names.get(key, key)
             result.append(
                 (
                     label,
@@ -70,9 +81,9 @@ def render_table(version_changes: list[tuple[str, str, str]]) -> str:
 
 def current_versions(current: dict) -> list[tuple[str, str]]:
     result = []
-    for source in ("github", "npm"):
-        for key, version in current[source].items():
-            label = TOOL_NAMES[source].get(key, key)
+    for source, names in TOOL_NAMES.items():
+        for key, version in current.get(source, {}).items():
+            label = names.get(key, key)
             result.append((label, str(version) if version else "not pinned"))
     return result
 

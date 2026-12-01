@@ -51,6 +51,17 @@ def latest_npm_version(package: str) -> str:
     return version
 
 
+def latest_pypi_version(package: str) -> str:
+    package_path = quote(package, safe="")
+    package_data = fetch_json(f"https://pypi.org/pypi/{package_path}/json")
+    version = package_data.get("info", {}).get("version")
+    if not isinstance(version, str) or not STABLE_VERSION.fullmatch(version):
+        raise ValueError(f"PyPI returned no stable version for {package}: {version}")
+    if not any(not artifact.get("yanked") for artifact in package_data.get("urls", [])):
+        raise ValueError(f"PyPI returned no available artifacts for {package} {version}")
+    return version
+
+
 def read_json(path: Path) -> dict:
     with path.open(encoding="utf-8") as file:
         return json.load(file)
@@ -65,21 +76,17 @@ def update_versions(
     feature: dict,
     github_lookup=latest_github_version,
     npm_lookup=latest_npm_version,
+    pypi_lookup=latest_pypi_version,
 ) -> tuple[dict, dict, list[str]]:
     updated_manifest = json.loads(json.dumps(manifest))
     changed: list[str] = []
 
-    for repository, current in manifest["github"].items():
-        latest = github_lookup(repository)
-        if latest != current:
-            updated_manifest["github"][repository] = latest
-            changed.append(repository)
-
-    for package, current in manifest["npm"].items():
-        latest = npm_lookup(package)
-        if latest != current:
-            updated_manifest["npm"][package] = latest
-            changed.append(package)
+    for source, lookup in (("github", github_lookup), ("npm", npm_lookup), ("pypi", pypi_lookup)):
+        for package, current in manifest.get(source, {}).items():
+            latest = lookup(package)
+            if latest != current:
+                updated_manifest[source][package] = latest
+                changed.append(package)
 
     updated_feature = json.loads(json.dumps(feature))
     if changed:

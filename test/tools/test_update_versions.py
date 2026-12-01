@@ -23,6 +23,7 @@ class UpdateVersionsTests(unittest.TestCase):
         self.manifest = {
             "github": {"example/tool": "v1.0.0"},
             "npm": {"@example/tool": "1.0.0"},
+            "pypi": {"example-cli": "1.0.0"},
         }
         self.feature = {"id": "tools", "version": "1.3.1"}
 
@@ -32,12 +33,14 @@ class UpdateVersionsTests(unittest.TestCase):
             self.feature,
             github_lookup=lambda _: "v1.1.0",
             npm_lookup=lambda _: "1.2.0",
+            pypi_lookup=lambda _: "1.3.0",
         )
 
         self.assertEqual(manifest["github"]["example/tool"], "v1.1.0")
         self.assertEqual(manifest["npm"]["@example/tool"], "1.2.0")
+        self.assertEqual(manifest["pypi"]["example-cli"], "1.3.0")
         self.assertEqual(feature["version"], "1.3.2")
-        self.assertEqual(changed, ["example/tool", "@example/tool"])
+        self.assertEqual(changed, ["example/tool", "@example/tool", "example-cli"])
 
     def test_no_updates_leave_feature_version_unchanged(self):
         manifest, feature, changed = update_versions.update_versions(
@@ -45,13 +48,14 @@ class UpdateVersionsTests(unittest.TestCase):
             self.feature,
             github_lookup=lambda _: "v1.0.0",
             npm_lookup=lambda _: "1.0.0",
+            pypi_lookup=lambda _: "1.0.0",
         )
 
         self.assertEqual(manifest, self.manifest)
         self.assertEqual(feature, self.feature)
         self.assertEqual(changed, [])
 
-    def test_queries_stable_release_and_npm_latest_endpoints(self):
+    def test_queries_stable_release_endpoints(self):
         requested_urls = []
 
         class Response:
@@ -72,17 +76,21 @@ class UpdateVersionsTests(unittest.TestCase):
             requested_urls.append(request.full_url)
             if "api.github.com" in request.full_url:
                 return Response({"tag_name": "v2.0.0"})
+            if "pypi.org" in request.full_url:
+                return Response({"info": {"version": "2.0.0"}, "urls": [{"yanked": False}]})
             return Response({"version": "2.0.0"})
 
         with patch.object(update_versions, "urlopen", side_effect=fake_urlopen):
             self.assertEqual(update_versions.latest_github_version("example/tool"), "v2.0.0")
             self.assertEqual(update_versions.latest_npm_version("@example/tool"), "2.0.0")
+            self.assertEqual(update_versions.latest_pypi_version("example-cli"), "2.0.0")
 
         self.assertEqual(
             requested_urls,
             [
                 "https://api.github.com/repos/example/tool/releases/latest",
                 "https://registry.npmjs.org/%40example%2Ftool/latest",
+                "https://pypi.org/pypi/example-cli/json",
             ],
         )
 
@@ -103,6 +111,8 @@ class UpdateVersionsTests(unittest.TestCase):
         def prerelease_response(request, timeout):
             if "api.github.com" in request.full_url:
                 return Response({"tag_name": "v2.0.0-rc.1", "prerelease": True})
+            if "pypi.org" in request.full_url:
+                return Response({"info": {"version": "2.0.0rc1"}, "urls": [{"yanked": False}]})
             return Response({"version": "2.0.0-beta.1"})
 
         with patch.object(update_versions, "urlopen", side_effect=prerelease_response):
@@ -110,6 +120,8 @@ class UpdateVersionsTests(unittest.TestCase):
                 update_versions.latest_github_version("example/tool")
             with self.assertRaises(ValueError):
                 update_versions.latest_npm_version("@example/tool")
+            with self.assertRaises(ValueError):
+                update_versions.latest_pypi_version("example-cli")
 
 
 if __name__ == "__main__":

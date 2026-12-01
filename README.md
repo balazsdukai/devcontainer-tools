@@ -9,6 +9,7 @@ above project-specific devcontainers without becoming part of them.
 
 - Codex
 - Claude Code by default
+- Mistral Vibe
 - GitUI
 - Yazi
 - Helix
@@ -21,12 +22,19 @@ above project-specific devcontainers without becoming part of them.
 - `ripgrep`
 - `ugrep`
 - `fzf`
+- `chezmoi`
+- `direnv`
+- `dysk`
+- `eza`
+- `mise`
+- `starship`
+- tealdeer (`tldr`)
+- `zoxide`
 - small shell conveniences such as `less`, `procps`, and `bash-completion`
 
-It installs Node.js 22 only as the runtime for npm-distributed CLI tools such as
-Codex and Claude Code. It intentionally does not install project runtimes,
-compilers, package managers, or libraries beyond that tool dependency. Rust,
-Python, C++, and project dependencies remain owned by each project image.
+It uses Node.js 26 LTS for Codex and Claude Code. Vibe uses a managed Python
+3.14 environment under `/opt/mistral-vibe`. Project runtimes and dependencies
+come from the project image or project configuration.
 
 Personal auth and mutable state also stay outside the image. Mount them at
 runtime from private wrappers or project-local devcontainer overrides so rebuilt
@@ -66,7 +74,14 @@ Wrappers mount these host paths read-write from `${localEnv:HOME}`:
 
 - `~/.codex`
 - `~/.claude`
-- `~/.claude.json`
+- `~/.vibe`
+
+Each wrapper sets `CLAUDE_CONFIG_DIR` to the mounted `~/.claude` directory.
+On first launch, `validate-host-paths.sh` copies a legacy `~/.claude.json` to
+`~/.claude/.claude.json` if the destination is missing. Claude Code can then
+replace its state file atomically inside the mount, including during sign-in.
+If the host still uses the legacy path, subsequent global settings changes on
+the host and in the wrapper go to their respective files.
 
 Wrappers also bind-mount the host SSH agent socket from
 `${localEnv:SSH_AUTH_SOCK}` to `/ssh-agent` and set
@@ -74,12 +89,12 @@ Wrappers also bind-mount the host SSH agent socket from
 host agent, including the Bitwarden SSH agent, without mounting the full host
 home or copying private keys into the container.
 
-GitHub CLI authentication is provided through `GH_TOKEN` in `remoteEnv`, not by
-mounting `~/.config/gh`. Export `GH_TOKEN` in the host environment before
-starting JetBrains or the devcontainer launcher:
+The wrappers pass `GH_TOKEN` to GitHub CLI through `remoteEnv`. If you already
+signed in to GitHub CLI on the host, export its token before starting JetBrains
+or the devcontainer launcher.
 
 ```sh
-export GH_TOKEN=github_pat_...
+export GH_TOKEN="$(gh auth token --hostname github.com)"
 ```
 
 `gh` reads `GH_TOKEN` directly inside the container and prefers it over stored
@@ -91,9 +106,11 @@ variables are not reliably expanded in mount targets. `TOOLS_CONTAINER_HOME`
 is still set inside the container for scripts and tools that need the effective
 home path at runtime.
 
-Each wrapper runs `validate-host-paths.sh` before startup. Missing required host
-paths fail fast with a clear error instead of being silently auto-created by the
-container runtime.
+Each wrapper runs `validate-host-paths.sh` before startup and reports missing
+state directories or an invalid SSH agent socket. Create the state directories
+with `mkdir -p ~/.codex ~/.claude` before first use. The helper creates
+`~/.vibe` privately when needed. When adapting a wrapper to a project, point
+`initializeCommand` at the helper relative to that workspace.
 
 The devcontainer launcher must inherit `SSH_AUTH_SOCK` and `GH_TOKEN`;
 otherwise `${localEnv:SSH_AUTH_SOCK}` and `${localEnv:GH_TOKEN}` expand to empty
@@ -109,11 +126,27 @@ echo "$SSH_AUTH_SOCK"
 ssh-add -l
 ```
 
-Verify GitHub CLI authentication inside the container:
+Verify authentication inside the container.
 
 ```sh
+codex login status
+claude auth status --text
 gh auth status
 ```
+
+For a new Codex sign-in, enable device code login in your ChatGPT security
+settings or workspace permissions, then run `codex login --device-auth` inside
+the container. Set `cli_auth_credentials_store = "file"` in
+`~/.codex/config.toml` to persist credentials in the mounted directory.
+[Codex authentication](https://learn.chatgpt.com/docs/auth)
+
+For a new Claude Code sign-in, run `claude auth login` inside a container built
+with the default `installClaude` option.
+[Claude Code authentication](https://code.claude.com/docs/en/authentication)
+
+Run `vibe` to sign in or reuse credentials from the mounted `~/.vibe` directory.
+Use `/whoami` in Vibe to check the active account and credential source.
+[Mistral Vibe authentication](https://docs.mistral.ai/vibe/code/cli/api-keys-profiles)
 
 Fresh containers may also need to trust GitHub's SSH host key before
 noninteractive Git commands can connect. To accept it during a verification
@@ -122,6 +155,19 @@ command, run:
 ```sh
 GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new" git ls-remote git@github.com:balazsdukai/devcontainer-tools.git HEAD
 ```
+
+## Interactive shell setup
+
+For interactive Bash, add your preferred hooks to `~/.bashrc`.
+
+```bash
+eval "$(direnv hook bash)"
+eval "$(mise activate bash)"
+eval "$(zoxide init bash)"
+eval "$(starship init bash)"
+```
+
+Run `tldr --update` to populate tealdeer's cache.
 
 ## Layout
 
@@ -143,9 +189,9 @@ When the Dev Container CLI is available, the tests under `test/tools/` are also
 shaped for Feature test runners and exercise the same Feature against generic
 Debian/Ubuntu bases plus the Rust scenario used for option coverage.
 
-The monthly `Update stable tool versions` workflow checks the stable GitHub and
-npm releases recorded in `src/tools/tool-versions.json`. When versions change,
-it opens or updates a pull request and bumps the Feature patch version. The
+The monthly `Update stable tool versions` workflow checks the stable GitHub,
+npm, and PyPI releases recorded in `src/tools/tool-versions.json`. When versions
+change, it opens or updates a pull request and bumps the Feature patch version. The
 merge publishes the new Feature version to GHCR and creates a matching GitHub
 Release. Distro-provided tools continue to follow the stable repositories of
 the Debian or Ubuntu base image.

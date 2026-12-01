@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-for command in bat codex fd gh gitui hx jq just rg fzf ug ugrep ya yazi yq; do
+for command in bat chezmoi codex direnv dysk eza fd fzf gh gitui hx jq just mise \
+    rg starship tldr ug ugrep vibe ya yazi yq zoxide; do
     command -v "$command" >/dev/null
 done
 
